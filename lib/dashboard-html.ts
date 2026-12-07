@@ -50,18 +50,13 @@ function monthlyValue(month,cc){
 `;
 
 const monthlyTableControls = `<div class="toolbar monthly-table-filters">
-  <label for="monthlyBranchFilter">Filter Branch <select id="monthlyBranchFilter"><option value="">Seluruh Sulbagsel</option></select></label>
-  <label for="monthlySaFilter">Filter Service Area <select id="monthlySaFilter"><option value="">Seluruh Service Area</option></select></label>
+  <label for="monthlyLevelFilter">Tampilkan per <select id="monthlyLevelFilter"><option value="branch">Branch</option><option value="sa">SA</option></select></label>
 </div>`;
 
 const monthlyTableFunctions = String.raw`
 function renderMonthlyTable(months=periodMonths(),names=periodNames(months)){
-  const branch=$('monthlyBranchFilter').value,saFilter=$('monthlySaFilter'),oldSa=saFilter.value;
-  const areas=[...new Set(codesFor(branch).map(c=>mapping[c].sa))].sort();
-  saFilter.innerHTML='<option value="">Seluruh Service Area</option>'+areas.map(sa=>'<option>'+esc(sa)+'</option>').join('');
-  saFilter.value=areas.includes(oldSa)?oldSa:'';
-  const sa=saFilter.value,cc=codesFor(branch).filter(c=>!sa||mapping[c].sa===sa);
-  $('monthlyTableHead').innerHTML='<th scope="col">BRANCH / SERVICE AREA</th>'+names.map(name=>'<th scope="col">'+esc(name.toUpperCase())+'</th>').join('');
+  const bySa=$('monthlyLevelFilter').value==='sa',cc=codesFor('');
+  $('monthlyTableHead').innerHTML='<th scope="col">'+(bySa?'SERVICE AREA':'BRANCH')+'</th>'+names.map(name=>'<th scope="col">'+esc(name.toUpperCase())+'</th>').join('');
   const rows=[];
   function row(label,codes,level){
     rows.push('<tr class="level'+level+'"><td>'+esc(label)+'</td>'+months.map(m=>{
@@ -70,16 +65,17 @@ function renderMonthlyTable(months=periodMonths(),names=periodNames(months)){
       return '<td><b class="'+(r===null?'muted':r<=.1?'green':'red')+'">'+pct(r)+'</b><br><small>'+num(a.saldo)+' · ACH '+pct(ach)+'</small></td>';
     }).join('')+'</tr>');
   }
-  row((sa||branch||'SULBAGSEL').toUpperCase()+' · TOTAL',cc,'branch');
-  for(const b of branches){
-    const bc=cc.filter(c=>mapping[c].branch===b);if(!bc.length)continue;
-    row(b,bc,'branch');
-    for(const name of [...new Set(bc.map(c=>mapping[c].sa))])row(name,bc.filter(c=>mapping[c].sa===name),'sa');
+  row('SULBAGSEL · TOTAL',cc,'branch');
+  if(bySa){
+    for(const name of [...new Set(cc.map(c=>mapping[c].sa))].sort())row(name,cc.filter(c=>mapping[c].sa===name),'sa');
+  }else{
+    for(const branch of branches){
+      const codes=codesFor(branch);if(codes.length)row(branch,codes,'branch');
+    }
   }
   $('monthlyTable').innerHTML=rows.join('');
 }
-for(const b of branches)$('monthlyBranchFilter').add(new Option(b));
-for(const id of ['monthlyBranchFilter','monthlySaFilter'])$(id).addEventListener('change',()=>renderMonthlyTable());
+$('monthlyLevelFilter').addEventListener('change',()=>renderMonthlyTable());
 `;
 
 const balanceChange = String.raw`
