@@ -49,6 +49,39 @@ function monthlyValue(month,cc){
 }
 `;
 
+const monthlyTableControls = `<div class="toolbar monthly-table-filters">
+  <label for="monthlyBranchFilter">Filter Branch <select id="monthlyBranchFilter"><option value="">Seluruh Sulbagsel</option></select></label>
+  <label for="monthlySaFilter">Filter Service Area <select id="monthlySaFilter"><option value="">Seluruh Service Area</option></select></label>
+</div>`;
+
+const monthlyTableFunctions = String.raw`
+function renderMonthlyTable(months=periodMonths(),names=periodNames(months)){
+  const branch=$('monthlyBranchFilter').value,saFilter=$('monthlySaFilter'),oldSa=saFilter.value;
+  const areas=[...new Set(codesFor(branch).map(c=>mapping[c].sa))].sort();
+  saFilter.innerHTML='<option value="">Seluruh Service Area</option>'+areas.map(sa=>'<option>'+esc(sa)+'</option>').join('');
+  saFilter.value=areas.includes(oldSa)?oldSa:'';
+  const sa=saFilter.value,cc=codesFor(branch).filter(c=>!sa||mapping[c].sa===sa);
+  $('monthlyTableHead').innerHTML='<th scope="col">BRANCH / SERVICE AREA</th>'+names.map(name=>'<th scope="col">'+esc(name.toUpperCase())+'</th>').join('');
+  const rows=[];
+  function row(label,codes,level){
+    rows.push('<tr class="level'+level+'"><td>'+esc(label)+'</td>'+months.map(m=>{
+      const a=monthlyValue(m,codes);if(!a)return '<td>—</td>';
+      const r=rate(a.saldo,a.n),ach=r===null?null:r===0?100:Math.min(100,.1/r*100);
+      return '<td><b class="'+(r===null?'muted':r<=.1?'green':'red')+'">'+pct(r)+'</b><br><small>'+num(a.saldo)+' · ACH '+pct(ach)+'</small></td>';
+    }).join('')+'</tr>');
+  }
+  row((sa||branch||'SULBAGSEL').toUpperCase()+' · TOTAL',cc,'branch');
+  for(const b of branches){
+    const bc=cc.filter(c=>mapping[c].branch===b);if(!bc.length)continue;
+    row(b,bc,'branch');
+    for(const name of [...new Set(bc.map(c=>mapping[c].sa))])row(name,bc.filter(c=>mapping[c].sa===name),'sa');
+  }
+  $('monthlyTable').innerHTML=rows.join('');
+}
+for(const b of branches)$('monthlyBranchFilter').add(new Option(b));
+for(const id of ['monthlyBranchFilter','monthlySaFilter'])$(id).addEventListener('change',()=>renderMonthlyTable());
+`;
+
 const balanceChange = String.raw`
 function renderBalanceChange(current,previous){
  const card=$('cards').firstElementChild,value=card.querySelector('.value');
@@ -92,6 +125,9 @@ export async function dashboardHtml(bootstrap?: DashboardBootstrap, offline?: Da
   result = result.replace('function render(){', balanceChange+'\nfunction render(){');
   result = result.replace("$('totalSaldo').onclick=", "renderBalanceChange(h,old);$('totalSaldo').onclick=");
   result = result.replace(/function monthlyValue\(month,cc\)\{[\s\S]*?(?=function renderMonthly\()/, periodFunctions+'\n');
+  result = result.replace(/(<h2>Ringkasan bulanan Branch &amp; Service Area<\/h2>)(<div class="tablewrap"><table><thead>)<tr>[^]*?<\/tr>(<\/thead><tbody id="monthlyTable">)/, '$1'+monthlyTableControls+'$2<tr id="monthlyTableHead"></tr>$3');
+  result = result.replace(/(drawMonthlyCharts\('monthlySaChart',saSeries\);)[\s\S]*?\$\('monthlyTable'\)\.innerHTML=rows\.join\(''\);renderImjas\(\);/, '$1\n  renderMonthlyTable(months,names);renderImjas();');
+  result = result.replace('function renderMonthly(){', monthlyTableFunctions+'\nfunction renderMonthly(){');
   result = result.replaceAll("['2026-07','2026-08','2026-09','2026-10','2026-11']", 'periodMonths()');
   result = result.replaceAll("['Juli FM','Agustus FM','September FM','Oktober FM','November MTD']", 'periodNames(months)');
   result = result.replace(/function drawMonthlyCharts\(target,series\)\{[\s\S]*?(?= const selectedBranch=)/, monthlyChart+'\n');

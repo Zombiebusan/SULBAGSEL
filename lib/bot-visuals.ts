@@ -29,7 +29,10 @@ export async function botVisualHistory(requestId: string): Promise<VisualHistory
   const sql = database();
   // Small aggregate-only history: no incidents, customer names or raw tickets leave the dashboard.
   const [dailyRows, monthlyRows] = await sql.transaction([
-    sql`SELECT date, counts FROM unspec_snapshots WHERE date <= ${payload.date} AND date >= ((${payload.date}::date - interval '45 days')::date)::text ORDER BY date`,
+    sql`SELECT date, counts FROM unspec_snapshots WHERE
+      (date <= ${payload.date} AND date >= ((${payload.date}::date - interval '45 days')::date)::text)
+      OR date = (SELECT max(date) FROM unspec_snapshots WHERE date < ${reportDate})
+      ORDER BY date`,
     sql`SELECT DISTINCT ON (left(date, 7)) date, counts FROM unspec_snapshots
       WHERE date <= ${payload.date} AND (date NOT LIKE '2026-10-%' OR date <= '2026-10-30')
       ORDER BY left(date, 7), date DESC`,

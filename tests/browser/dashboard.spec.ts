@@ -57,6 +57,8 @@ test('/dashboard/export mengunduh HTML mandiri dengan navigasi, filter dan detai
 test('login, seluruh menu referensi, filter dan logout berfungsi', async ({ page, request }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  // The bundled history used by this test has no December snapshot.
+  await page.clock.setFixedTime(new Date('2026-11-04T04:00:00Z'));
   expect((await request.get('/api/dashboard')).status()).toBe(401);
   expect((await request.get('/api/tickets?date=2026-11-04')).status()).toBe(401);
   expect((await request.get('/api/cron/sync')).status()).toBe(401);
@@ -156,6 +158,12 @@ test('login, seluruh menu referensi, filter dan logout berfungsi', async ({ page
   expect(mobilePerformance.scrollWidth).toBeLessThanOrEqual(mobilePerformance.width + 1);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: test.info().outputPath('dashboard-mobile-progress.png') });
+  await page.clock.setFixedTime(new Date('2026-11-30T16:10:00Z')); // 1 Desember, WITA
+  await selectWorkspace(page, 'monthly');
+  await page.locator('#monthlyBranchFilter').selectOption('MAKASSAR');
+  await expect(page.locator('#monthlyTableHead th').last()).toHaveText('DESEMBER 2026 MTD');
+  await expect(page.locator('#monthlyTableHead th').nth(5)).toHaveText('NOVEMBER 2026 FM');
+  await expect(page.locator('#monthlyTable tr').first().locator('td').last()).toHaveText('—');
   await openNavigation(page);
   await page.getByRole('button', { name: 'Keluar' }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -468,6 +476,24 @@ test('periode berlanjut otomatis dan saldo mengikuti WORKZONE unik', async ({ pa
   await expect(page.locator('#monthlyCards .card')).toHaveCount(7);
   await expect(page.locator('#monthlyHeading')).toContainText('Januari 2027');
   await expect(page.locator('#monthlyCards .card').last()).toContainText('JANUARI 2027 MTD');
+  const monthlyHeaders = page.locator('#monthlyTableHead th');
+  const monthlyRows = page.locator('#monthlyTable tr');
+  await expect(monthlyHeaders).toHaveCount(8);
+  await expect(monthlyHeaders.nth(5)).toHaveText('NOVEMBER 2026 FM');
+  await expect(monthlyHeaders.nth(6)).toHaveText('DESEMBER 2026 FM');
+  await expect(monthlyHeaders.last()).toHaveText('JANUARI 2027 MTD');
+  await expect(monthlyRows.first().locator('td')).toHaveCount(8);
+  await expect(monthlyRows.first().locator('td').nth(6)).toContainText('2 · ACH');
+  await page.locator('#monthlyBranchFilter').selectOption('MAKASSAR');
+  await expect(monthlyRows.first().locator('td').first()).toHaveText('MAKASSAR · TOTAL');
+  await expect(page.locator('#monthlySaFilter option').filter({ hasText: 'SERVICE AREA KENDARI' })).toHaveCount(0);
+  await page.locator('#monthlySaFilter').selectOption('SERVICE AREA TAMALANREA');
+  await expect(monthlyRows.locator('td:first-child')).toHaveText(['SERVICE AREA TAMALANREA · TOTAL', 'MAKASSAR', 'SERVICE AREA TAMALANREA']);
+  await expect(page.locator('#branch')).toHaveValue('');
+  await expect(page.locator('#sa')).toHaveValue('');
+  await page.locator('#monthlyBranchFilter').selectOption('KENDARI');
+  await expect(page.locator('#monthlySaFilter')).toHaveValue('');
+  await expect(monthlyRows.first().locator('td').first()).toHaveText('KENDARI · TOTAL');
   await selectWorkspace(page, 'business');
   await expect(page.locator('#imjasMonthFilter option')).toHaveCount(8);
   await expect(page.locator('#businessHeading')).toContainText('Januari 2027 MTD');

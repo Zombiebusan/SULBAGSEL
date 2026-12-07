@@ -8,7 +8,7 @@ Bot Telegram memiliki endpoint privat `GET /api/bot/visuals?requestId=...` untuk
 
 Menu berupa **sidebar tetap di sisi kiri yang menyatu dengan header tanpa celah**. Klik logo **U** pada sidebar untuk berganti antara menu lengkap dengan teks dan mode ringkas berisi ikon. Area dashboard menyesuaikan lebar sidebar; ikon tetap dapat dipakai berpindah halaman. Pada layar kecil menu awal diringkas. Mode siang memakai sidebar putih dan mode malam memakai latar gelap. Badge target memakai ikon 🎯. Status pembaruan tersedia pada menu lengkap; mode siang/malam dan Keluar tersedia dalam kedua mode sidebar. Perpindahan halaman tidak mereset filter dan dapat dioperasikan lewat keyboard.
 
-Rincian Tabel IMJAS memiliki filter Branch dan bulan khusus tabel, terpisah dari filter progres harian. Seluruh tabel (performansi Branch, rekap, detail tiket, ringkasan bulanan Branch & Service Area, dan IMJAS) memiliki header kolom yang tetap terlihat saat isi tabel digulir.
+Ringkasan bulanan memiliki filter Branch dan Service Area khusus tabel; pilihan Service Area mengikuti Branch yang dipilih. Rincian Tabel IMJAS memiliki filter Branch dan bulan sendiri. Seluruh tabel (performansi Branch, rekap, detail tiket, ringkasan bulanan Branch & Service Area, dan IMJAS) memiliki header kolom yang tetap terlihat saat isi tabel digulir.
 
 ### Unduh dashboard HTML
 
