@@ -27,7 +27,7 @@ themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'
 setTheme(document.documentElement.dataset.theme||'light',false);
 const progress=document.createElement('div');progress.id='syncProgress';progress.hidden=true;progress.setAttribute('aria-hidden','true');progress.innerHTML='<span></span>';document.body.append(progress);
 function setLoading(loading){progress.hidden=!loading;statusNode.classList.toggle('is-loading',loading);document.querySelector('main').setAttribute('aria-busy',String(loading))}
-let pendingPoll=false,detailRequest=0,lastRevision=bootstrapState?JSON.stringify([bootstrapState.syncedAt,bootstrapState.snapshots]):'',detailCache=new Map(),persisted=bootstrapState?.persisted||false;
+let pendingPoll=false,detailRequest=0,lastRevision=bootstrapState?JSON.stringify([bootstrapState.syncedAt,bootstrapState.snapshots,bootstrapState.lis]):'',detailCache=new Map(),persisted=bootstrapState?.persisted||false;
 const originalShowDetails=showDetails;
 function applyCardGradients(){
  const achieved=$('cards')?.children[5]?.querySelector('.value');
@@ -153,9 +153,10 @@ async function refresh(sync=true){
  try{
    const state=await jsonFetch('/api/dashboard',{method:sync?'POST':'GET'}),oldDate=$('date').value,oldLatest=dates().at(-1);
    persisted=state.persisted;
-   const revision=JSON.stringify([state.syncedAt,state.snapshots]);
+    const revision=JSON.stringify([state.syncedAt,state.snapshots,state.lis]);
    if(revision!==lastRevision){lastRevision=revision;detailCache.clear();
-     Object.assign(mapping,state.mapping);
+      Object.assign(mapping,state.mapping);
+      data.lis=state.lis;
      allCodes.splice(0,allCodes.length,...Object.keys(mapping).filter(c=>mapping[c].region==='SULBAGSEL'));
      data.snapshots=Object.fromEntries(Object.entries(state.snapshots).map(([d,counts])=>[d,Object.entries(counts).flatMap(([WORKZONE,count])=>Array.from({length:count},()=>({WORKZONE})))]));
      const prefer=oldDate===oldLatest?dates().at(-1):oldDate;fillDates(prefer);fillSA();updatePeriodLabels();render();

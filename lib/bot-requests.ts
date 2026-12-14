@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { database, initialize, morningBaseline, snapshot, synchronize, synchronizedAfter, type SynchronizedSnapshot } from './db';
-import { botReportPayload, previousReportDate } from './bot-report';
+import { botReportPayload, loadBotCustomerLis, previousReportDate } from './bot-report';
 import { UpstreamHttpError } from './upstream';
 import type { Ticket } from './types';
 import type { MorningBaseline } from './morning-baseline';
@@ -54,13 +54,14 @@ export interface BotWorkerDependencies {
   sync: (signal: AbortSignal) => Promise<({ skipped: false } & SynchronizedSnapshot) | { skipped: true }>;
   previous: (date: string) => Promise<Ticket[] | null>;
   morning: (date: string) => Promise<MorningBaseline | null>;
+  lis?: typeof loadBotCustomerLis;
   complete: (id: string, owner: string, payload: BotPayload) => Promise<void>;
   fail: (id: string, owner: string, code: BotFailureCode) => Promise<void>;
   pause: (signal: AbortSignal) => Promise<void>;
 }
 const dependencies: BotWorkerDependencies = {
   claim, fresh: synchronizedAfter, sync: signal => synchronize(signal, 45000), previous: snapshot, morning: morningBaseline, complete, fail,
-  pause: signal => delay(2000, undefined, { signal }),
+  pause: signal => delay(2000, undefined, { signal }), lis: loadBotCustomerLis,
 };
 
 export async function runBotRequest(id: string, deps = dependencies): Promise<void> {
@@ -85,10 +86,11 @@ export async function runBotRequest(id: string, deps = dependencies): Promise<vo
         if (result.skipped) { await deps.pause(signal); continue; }
         current = result;
       }
-      const previous = await deps.previous(previousReportDate(current.date));
-      const morning = await deps.morning(current.date);
+      const [previous, morning, lis] = await Promise.all([
+        deps.previous(previousReportDate(current.date)), deps.morning(current.date), deps.lis?.(),
+      ]);
       signal.throwIfAborted();
-      await deps.complete(id, owner, { ...botReportPayload(current, previous, morning), requestId: id, requestedAt, completedAt: new Date().toISOString() });
+      await deps.complete(id, owner, { ...botReportPayload(current, previous, morning, lis), requestId: id, requestedAt, completedAt: new Date().toISOString() });
       return;
     }
   } catch (error) { await deps.fail(id, owner, botFailureCode(error)); }

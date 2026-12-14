@@ -514,3 +514,28 @@ test('periode berlanjut otomatis dan saldo mengikuti WORKZONE unik', async ({ pa
   await expect(page.locator('#cards .card').first().locator('.value')).toHaveText('2');
   expect(errors).toEqual([]);
 });
+
+test('LIS mengikuti bulan snapshot dan edit Sheet ikut berubah meski saldo tetap', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T04:00:00Z'));
+  let jan: Record<string, number> | undefined;
+  const state = (): DashboardBootstrap => ({
+    persisted: true, error: null, syncedAt: '2027-01-02T04:00:00Z',
+    snapshots: { '2026-12-31': { ANT: 2 }, '2027-01-02': { ANT: 2 } },
+    mapping: {},
+    lis: { source: 'sheet', months: { '2026-12': { ANT: 9045 }, ...(jan ? { '2027-01': jan } : {}) } },
+  });
+  await page.route('**/dashboard', async route => route.fulfill({ contentType: 'text/html', body: await dashboardHtml(state()) }));
+  await page.route('**/api/dashboard', route => route.fulfill({ json: state() }));
+  await page.route('**/api/tickets?*', route => route.fulfill({ json: { tickets: [{ WORKZONE: 'ANT' }, { WORKZONE: 'ANT' }] } }));
+  await page.goto('/dashboard');
+  const lis = page.locator('#cards .card').filter({ hasText: 'JUMLAH PELANGGAN' });
+  await expect(lis).toContainText('9.045');
+  await expect(lis).toContainText('LIS sementara: Desember 2026');
+  jan = { ANT: 9100 };
+  await page.reload();
+  await expect(lis).toContainText('9.100');
+  await expect(lis).toContainText('Basis LIS Januari 2027');
+  await page.locator('#date').selectOption('2026-12-31');
+  await expect(lis).toContainText('9.045');
+  await expect(lis).toContainText('Basis LIS Desember 2026');
+});

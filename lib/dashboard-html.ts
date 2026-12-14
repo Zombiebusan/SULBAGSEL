@@ -5,6 +5,7 @@ import { dashboardAppearance, themeInit } from './dashboard-appearance';
 import { sidebarNavigation, navigationStyle } from './dashboard-navigation';
 import { motionStyle } from './dashboard-motion';
 import type { Ticket, Workzone } from './types';
+import type { LisRevision } from './customer-lis';
 
 export type DashboardBootstrap = {
   snapshots: Record<string, Record<string, number>>;
@@ -12,6 +13,7 @@ export type DashboardBootstrap = {
   syncedAt: string | null;
   error: string | null;
   persisted: boolean;
+  lis?: LisRevision;
 };
 
 const monthlyChart = String.raw`function drawMonthlyCharts(target,series){
@@ -42,10 +44,17 @@ function todayWita(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Mak
 function periodMonths(){const end=[todayWita().slice(0,7),...Object.keys(data.snapshots).map(d=>d.slice(0,7)),'2026-11'].sort().at(-1);const result=[];let year=2026,month=7;while(year+'-'+String(month).padStart(2,'0')<=end){result.push(year+'-'+String(month).padStart(2,'0'));if(++month===13){month=1;year++}}return result}
 function monthTitle(month){const [y,m]=month.split('-').map(Number);return new Intl.DateTimeFormat('id-ID',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,1)))+' '+y}
 function periodNames(months){return months.map(m=>monthTitle(m)+(m===todayWita().slice(0,7)?' MTD':' FM'))}
+function lisBasis(date){const period=date.slice(0,7),months=data.lis?.months||{};const month=Object.keys(months).filter(m=>m<=period).sort().at(-1);return {month,period,counts:month?months[month]:customers}}
+function lisNote(date){
+  const b=lisBasis(date),month=b.month?monthTitle(b.month):'referensi';
+  if(b.period<'2026-12')return 'Basis rekap pelanggan';
+  if(b.month!==b.period)return 'LIS sementara: '+month+' (basis bulan ini belum lengkap)';
+  return 'Basis LIS '+month+(data.lis?.source==='sheet'?' · Google Sheet':' · data cadangan');
+}
 function monthlyValue(month,cc){
  if(month<'2026-10'){const m=INITIAL.monthly?.[month];if(!m)return null;return {saldo:cc.reduce((a,c)=>a+(m.saldo[c]||0),0),n:cc.reduce((a,c)=>a+(m.customers[c]||0),0),label:m.label}}
  const end=month==='2026-10'?'2026-10-30':month+'-31';const date=dates().filter(d=>d.startsWith(month)&&d<=end).at(-1);if(!date)return null;
- return {saldo:tickets(date,cc).length,n:total(cc),date,label:month===todayWita().slice(0,7)?'MTD s.d. '+date:'FM s.d. '+date};
+  return {saldo:tickets(date,cc).length,n:total(cc,date),date,label:(month===todayWita().slice(0,7)?'MTD s.d. ':'FM s.d. ')+date+(month>='2026-12'?' · '+lisNote(date):'')};
 }
 `;
 
@@ -100,6 +109,7 @@ export async function dashboardHtml(bootstrap?: DashboardBootstrap, offline?: Da
   // Keep initial HTML lightweight; full ticket details are fetched only for the selected date.
   const compact = {
     ...initial,
+    lis: bootstrap?.lis,
     mapping: { ...initial.mapping, ...bootstrap?.mapping },
     snapshots: offline?.snapshots ?? (bootstrap
       ? Object.fromEntries(Object.entries(bootstrap.snapshots).map(([date, counts]) => [date, Object.entries(counts).flatMap(([WORKZONE, count]) => Array.from({ length: count }, () => ({ WORKZONE })))]))
@@ -120,6 +130,11 @@ export async function dashboardHtml(bootstrap?: DashboardBootstrap, offline?: Da
   result = result.replace('Tren pencapaian bulanan · Service Area (SA)', 'Tren Bulanan Service Area (SA)');
   result = result.replace('function render(){', balanceChange+'\nfunction render(){');
   result = result.replace("$('totalSaldo').onclick=", "renderBalanceChange(h,old);$('totalSaldo').onclick=");
+  result = result.replace('const total=c=>c.reduce((a,k)=>a+(customers[k]||0),0);', "const total=(c,d=$('date').value)=>{const basis=lisBasis(d).counts;return c.reduce((a,k)=>a+(basis[k]||0),0)};");
+  result = result.replace('Basis rekap pelanggan</small>', '${esc(lisNote(d))}</small>');
+  result = result.replace('pr=o===null?null:rate(o,nn)', 'pr=o===null?null:rate(o,total(cc,p))');
+  result = result.replace('vs=balances.map(s=>mode===\'rate\'?rate(s,n):s)', "vs=balances.map((s,i)=>mode==='rate'?rate(s,total(cc,ds[i])):s)");
+  result = result.replaceAll('rate(balances[i],n)', 'rate(balances[i],total(cc,ds[i]))');
   result = result.replace(/function monthlyValue\(month,cc\)\{[\s\S]*?(?=function renderMonthly\()/, periodFunctions+'\n');
   result = result.replace(/(<h2>Ringkasan bulanan Branch &amp; Service Area<\/h2>)(<div class="tablewrap"><table><thead>)<tr>[^]*?<\/tr>(<\/thead><tbody id="monthlyTable">)/, '$1'+monthlyTableControls+'$2<tr id="monthlyTableHead"></tr>$3');
   result = result.replace(/(drawMonthlyCharts\('monthlySaChart',saSeries\);)[\s\S]*?\$\('monthlyTable'\)\.innerHTML=rows\.join\(''\);renderImjas\(\);/, '$1\n  renderMonthlyTable(months,names);renderImjas();');

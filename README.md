@@ -93,7 +93,8 @@ Snapshot hanya boleh dipakai bersama jika waktu pengambilannya sesudah permintaa
 - Snapshot hari berjalan diperbarui saat halaman dibuka/di-refresh, diminta bot, atau cron baseline 08.00 berjalan; hari sebelumnya dipertahankan. H-1 dashboard tetap snapshot sebelumnya yang tersedia sesuai referensi, sedangkan baseline pagi bot tersimpan terpisah.
 - Bulan baru otomatis ditambahkan mulai Desember 2026, termasuk pergantian tahun. Bulan berjalan berlabel MTD; bulan sebelumnya FM berdasarkan snapshot terakhir yang tersedia.
 - Bulan tanpa snapshot ditampilkan sebagai data belum tersedia, bukan nol. Tidak ada pengisian ulang historis dari tanggal laporan tiket.
-- Basis pelanggan, nilai IMJAS, dan bobot 6% mengikuti referensi; API yang diberikan belum menyediakan pembaruan basis tersebut. STO baru tanpa basis pelanggan disebutkan di catatan bawah dashboard.
+- Basis LIS pelanggan mulai Desember 2026 dibaca dari [Google Sheet LIS](https://docs.google.com/spreadsheets/d/1dHIo40gc3Nkr5HVKNuUmTI3TgHv2LsEKeiREnbAC1JM/edit?gid=0#gid=0) saat dashboard dibuka/di-refresh atau bot mencetak laporan baru. Pertahankan kolom `Pelanggan` berisi kode STO dan beri judul kolom bulan seperti `Jan 2027` atau `2027-01`. Kolom baru berlaku setelah seluruh 50 STO memiliki angka positif; jika belum lengkap, basis bulan lengkap terakhir dipakai sementara dan ditandai. Perubahan tidak memerlukan deploy ulang.
+- Periode web mengikuti tanggal WITA; periode bot mengikuti hari operasional yang berganti pukul 08.00 WITA. Histori LIS sebelum Desember 2026 serta nilai dan bobot IMJAS tetap mengikuti referensi. Jika Google Sheet tidak bisa dibaca, web menggunakan data terakhir yang berhasil dibaca di proses tersebut, atau cadangan Desember 2026 bila belum pernah berhasil.
 - Prognosa November 0,08% dan Desember 0,05% mengikuti referensi; angka itu tidak diteruskan menjadi prognosa bulan lain.
 
 ## Impor, backup, dan restore

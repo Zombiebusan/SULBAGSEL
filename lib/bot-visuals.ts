@@ -1,6 +1,7 @@
 import { database, initialize } from './db';
 import { reference } from './reference';
 import { validBotRequestId, readBotRequest } from './bot-requests';
+import { customerBasis, loadCustomerLis } from './customer-lis';
 
 export interface VisualHistory {
   version: 1;
@@ -38,17 +39,20 @@ export async function botVisualHistory(requestId: string): Promise<VisualHistory
       ORDER BY left(date, 7), date DESC`,
   ], { isolationLevel: 'RepeatableRead', readOnly: true });
   const { initial } = await reference();
+  const lis = await loadCustomerLis(initial.customers);
   const onlySulbagsel = (values: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(values).filter(([code]) => initial.mapping[code]?.region === 'SULBAGSEL'));
   const daily: VisualHistory['daily'] = Object.fromEntries(dailyRows.map(row => [row.date, row.counts]));
   if (payload.date !== reportDate) delete daily[payload.date];
   daily[reportDate] = payload.current.countsByWorkzone;
   const monthly: VisualHistory['monthly'] = Object.fromEntries(Object.entries(initial.monthly).map(([month, value]) => [month, { saldo: onlySulbagsel(value.saldo), customers: onlySulbagsel(value.customers) }]));
+  const basisFor = (date: string) => onlySulbagsel(customerBasis(date, lis.months, initial.customers).customers);
   for (const row of monthlyRows) {
     const month = String(row.date).slice(0, 7);
-    if (month >= '2026-10') monthly[month] = { saldo: onlySulbagsel(row.counts), customers: onlySulbagsel(initial.customers) };
+    if (month >= '2026-10') monthly[month] = { saldo: onlySulbagsel(row.counts), customers: basisFor(month) };
   }
+  const customers = payload.current.lisByWorkzone ?? basisFor(reportDate);
   if (reportDate.slice(0, 7) !== '2026-10' || reportDate <= '2026-10-30')
-    monthly[reportDate.slice(0, 7)] = { saldo: payload.current.countsByWorkzone, customers: onlySulbagsel(initial.customers) };
+    monthly[reportDate.slice(0, 7)] = { saldo: payload.current.countsByWorkzone, customers };
   return { version: 1, requestId, date: reportDate, fetchedAt: payload.fetchedAt, daily, monthly,
-    customers: onlySulbagsel(initial.customers), imjas: initial.imjas };
+    customers, imjas: initial.imjas };
 }

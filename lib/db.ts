@@ -5,6 +5,7 @@ import { isReferenceUnspecTicket, normalizeTickets, witaDate } from './normalize
 import { fetchComplete } from './upstream';
 import type { Ticket, Workzone } from './types';
 import { isMorningCapture, type MorningBaseline } from './morning-baseline';
+import { loadCustomerLis } from './customer-lis';
 
 export function counts(rows: Ticket[]) {
   const result: Record<string, number> = {};
@@ -63,9 +64,10 @@ async function setup() {
 }
 export async function dashboardState() {
   const { initial } = await reference();
+  const lisRequest = loadCustomerLis(initial.customers);
   if (!databaseConfigured()) return {
     snapshots: Object.fromEntries(Object.entries(initial.snapshots).map(([d, rs]) => [d, counts(normalizeTickets(rs, initial.mapping))])),
-    mapping: initial.mapping, syncedAt: null, error: 'Neon belum dikonfigurasi. Menampilkan histori referensi.', persisted: false,
+    mapping: initial.mapping, syncedAt: null, error: 'Neon belum dikonfigurasi. Menampilkan histori referensi.', persisted: false, lis: await lisRequest,
   };
   await initialize();
   const sql = database();
@@ -77,7 +79,7 @@ export async function dashboardState() {
     snapshots: Object.fromEntries(snapshots.map(row => [row.date, row.counts])),
     mapping: state[0].mapping || initial.mapping,
     syncedAt: state[0].synced_at, error: state[0].error,
-    sourceTotal: state[0].source_total, persisted: true,
+    sourceTotal: state[0].source_total, persisted: true, lis: await lisRequest,
   };
 }
 export async function snapshot(date: string): Promise<Ticket[] | null> {
@@ -109,6 +111,7 @@ export async function dashboardExportState() {
       snapshots: Object.fromEntries(Object.entries(snapshots).map(([date, tickets]) => [date, counts(tickets)])),
       mapping: states[0]?.mapping || initial.mapping,
       syncedAt: states[0]?.synced_at ?? null, error: states[0]?.error ?? null, persisted: true,
+      lis: await loadCustomerLis(initial.customers),
     },
   };
 }
